@@ -116,6 +116,35 @@ jobs:
           p = 'res/layout/mobile_up_next_chapter_card.xml'
           wr(p, re.sub(r'<TextView[^>]*chapter_title[^>]*>', lambda m: terang(m[0]), rd(p)))
           EOF
+      - name: Panel info lebih ringkas
+        run: |
+          python3 - <<'EOF'
+          import re
+          p = 'src/smarttubetv/src/stmobile/res/layout/fragment_playback.xml'
+          s = open(p, encoding='utf-8').read()
+          a = s.index('android:id="@+id/mobile_below_video_panel"')
+          b = s.index('android:id="@+id/mobile_live_chat_landscape"')
+          panel = s[a:b]
+
+          # jarak antar elemen jadi setengah
+          panel = re.sub(r'(android:(?:padding|layout_margin)\w*)="(\d+)dp"',
+              lambda m: f'{m[1]}="{(int(m[2]) + 1) // 2}dp"', panel)
+
+          # tombol, foto channel, dan baris Comments diperkecil
+          def kecil(m):
+              v = int(m[2])
+              if 24 <= v <= 64: v = round(v * 0.8)
+              return f'{m[1]}="{v}dp"'
+          panel = re.sub(r'(android:(?:layout_width|layout_height|minWidth|minHeight))="(\d+)dp"', kecil, panel)
+
+          # huruf sedikit lebih kecil, paling kecil 12sp
+          def huruf(m):
+              v = int(m[1])
+              return f'android:textSize="{max(round(v * 0.88), min(v, 12))}sp"'
+          panel = re.sub(r'android:textSize="(\d+)sp"', huruf, panel)
+
+          open(p, 'w', encoding='utf-8').write(s[:a] + panel + s[b:])
+          EOF
       - name: Menu bawah seperti YouTube
         run: |
           python3 - <<'EOF'
@@ -139,7 +168,6 @@ jobs:
                               android:singleLine="true" android:text="{teks}" android:textSize="12sp"
                               android:textColor="@color/mobile_text_primary" />
                       </LinearLayout>'''
-          ganti(x, '    <!-- Drawer menu:', '    <!-- Drawer menu:')
           s = open(base + x, encoding='utf-8').read()
           i = s.rindex('</LinearLayout>', 0, s.index('<!-- Drawer menu:'))
           s = s[:i] + f'''    <LinearLayout android:layout_width="match_parent" android:layout_height="56dp"
