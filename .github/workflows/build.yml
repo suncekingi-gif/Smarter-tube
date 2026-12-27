@@ -210,6 +210,38 @@ jobs:
 
               private void onSectionPicked(BrowseSection section) {''')
           EOF
+      - name: Shorts selebar layar
+        run: |
+          python3 - <<'EOF'
+          p = 'src/smarttubetv/src/stmobile/java/com/liskovsoft/smartyoutubetv2/mobile/ui/playback/MobilePlaybackFragment.java'
+          s = open(p, encoding='utf-8').read()
+          for lama, baru in [
+              # video memanjang sampai bawah, judul menumpang di atasnya
+              ('boolean shortsFit = layoutState == 2 && isWidePortrait();',
+               'boolean shortsFit = false;'),
+              # paksa video memenuhi kotaknya (3 = isi penuh), kembali normal di video biasa
+              ('if (mLayoutState != 2) return;\n            applyShortsDocks();',
+               'android.view.View akar = getView();\n'
+               '            com.google.android.exoplayer2.ui.AspectRatioFrameLayout bingkai =\n'
+               '                    akar == null ? null : akar.findViewById(R.id.surface_root);\n'
+               '            if (bingkai != null) {\n'
+               '                if (mLayoutState == 2) { bingkai.setTag("shorts"); bingkai.setResizeMode(3); }\n'
+               '                else if (bingkai.getTag() != null) { bingkai.setTag(null); bingkai.setResizeMode(0); }\n'
+               '            }\n'
+               '            if (mLayoutState != 2) return;\n            applyShortsDocks();'),
+          ]:
+              assert s.count(lama) == 1, 'tidak ketemu: ' + lama
+              s = s.replace(lama, baru)
+          open(p, 'w', encoding='utf-8').write(s)
+          EOF
+      - name: Ambil kunci tetap
+        uses: actions/checkout@v4
+        with:
+          path: kunci
+      - name: Pakai kunci tetap
+        run: |
+          test -f kunci/ortu.keystore || { echo "ortu.keystore belum ada di repo"; exit 1; }
+          echo 'android { signingConfigs { debug { storeFile file(System.getenv("GITHUB_WORKSPACE") + "/kunci/ortu.keystore"); storePassword "android"; keyAlias "androiddebugkey"; keyPassword "android" } } }' >> src/smarttubetv/build.gradle
       - name: Bisa dipasang berdampingan
         run: |
           echo 'android { buildTypes { debug { applicationIdSuffix ".ortu" } } }' >> src/smarttubetv/build.gradle
