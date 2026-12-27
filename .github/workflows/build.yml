@@ -5,11 +5,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/CodeSculptor/SmarterTube.git src
-      - name: Satu jendela di recent
-        run: |
-          f=src/smarttubetv/src/stmobile/AndroidManifest.xml
-          sed -i 's|android:taskAffinity="${applicationId}.player"|& android:excludeFromRecents="true"|' $f
-          grep -q 'excludeFromRecents="true"' $f
       - name: Gambar besar, judul di bawah
         run: |
           cat > src/smarttubetv/src/stmobile/res/layout/mobile_up_next_row.xml <<'EOF'
@@ -62,7 +57,7 @@ jobs:
                   android:paddingStart="12dp"
                   android:paddingEnd="12dp"
                   android:paddingTop="8dp"
-                  android:textColor="@android:color/white"
+                  android:textColor="#FF0F0F0F"
                   android:textSize="18sp"
                   android:maxLines="2"
                   android:ellipsize="end" />
@@ -73,11 +68,55 @@ jobs:
                   android:paddingStart="12dp"
                   android:paddingEnd="12dp"
                   android:paddingTop="3dp"
-                  android:textColor="#FFAAAAAA"
+                  android:textColor="#FF606060"
                   android:textSize="14sp"
                   android:maxLines="1"
                   android:ellipsize="end" />
           </LinearLayout>
+          EOF
+      - name: Satu jendela dan pemutar terang
+        run: |
+          python3 - <<'EOF'
+          import re
+          base = 'src/smarttubetv/src/stmobile/'
+          def rd(p): return open(base + p, encoding='utf-8').read()
+          def wr(p, s): open(base + p, 'w', encoding='utf-8').write(s)
+          def ganti(s, lama, baru):
+              assert lama in s, 'tidak ketemu: ' + lama
+              return s.replace(lama, baru)
+
+          # 1. Satu jendela: pemutar ikut jendela Beranda, mini player dimatikan
+          p = 'AndroidManifest.xml'
+          s = rd(p)
+          s, n = re.subn(r'\n[ \t]*android:taskAffinity="\$\{applicationId\}\.player"', '', s)
+          assert n == 1
+          wr(p, s)
+          p = 'java/com/liskovsoft/smartyoutubetv2/mobile/ui/playback/MobilePlaybackActivity.java'
+          wr(p, ganti(rd(p), 'boolean enabled = MobilePlayerStylePrefs.isMiniPlayerEnabled(this);',
+                      'boolean enabled = false;'))
+
+          # 2. Pemutar terang
+          def terang(s):
+              for lama, baru in [('@android:color/white', '#FF0F0F0F'), ('#FFCCCCCC', '#FF333333'),
+                                 ('#FFDDDDDD', '#FF333333'), ('#FFAAAAAA', '#FF606060'),
+                                 ('#22FFFFFF', '#22000000'),
+                                 ('@drawable/bg_mobile_panel_pill', '@drawable/pil_terang')]:
+                  s = s.replace(lama, baru)
+              return s
+          p = 'res/layout/fragment_playback.xml'
+          s = rd(p)
+          a = s.index('android:id="@+id/mobile_below_video_panel"')
+          b = s.index('android:id="@+id/mobile_live_chat_landscape"')
+          panel = ganti(s[a:b], 'android:id="@+id/mobile_below_video_panel"',
+                        'android:id="@+id/mobile_below_video_panel"\n        android:background="#FFFFFFFF"')
+          wr(p, s[:a] + terang(panel) + s[b:])
+          wr('res/drawable/pil_terang.xml',
+             '<shape xmlns:android="http://schemas.android.com/apk/res/android">'
+             '<solid android:color="#FFEEEEEE"/><corners android:radius="18dp"/></shape>')
+          p = 'res/layout/mobile_up_next_chapters.xml'
+          wr(p, terang(rd(p)))
+          p = 'res/layout/mobile_up_next_chapter_card.xml'
+          wr(p, re.sub(r'<TextView[^>]*chapter_title[^>]*>', lambda m: terang(m[0]), rd(p)))
           EOF
       - name: Bisa dipasang berdampingan
         run: |
