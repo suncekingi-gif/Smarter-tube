@@ -111,6 +111,17 @@ jobs:
           wr('res/drawable/pil_terang.xml',
              '<shape xmlns:android="http://schemas.android.com/apk/res/android">'
              '<solid android:color="#FFEEEEEE"/><corners android:radius="18dp"/></shape>')
+          # versi terang untuk pil yang pakai jarak dalam (inset)
+          import glob
+          asli = glob.glob(base + 'res/drawable*/bg_mobile_panel_pill_inset.xml')
+          if asli:
+              x = open(asli[0], encoding='utf-8').read()
+              x = x.replace('@drawable/bg_mobile_panel_pill"', '@drawable/pil_terang"')
+              x = re.sub(r'android:color="[^"]*"', 'android:color="#FFEEEEEE"', x)
+          else:
+              x = ('<inset xmlns:android="http://schemas.android.com/apk/res/android" '
+                   'android:insetTop="6dp" android:insetBottom="6dp" android:drawable="@drawable/pil_terang"/>')
+          wr('res/drawable/pil_terang_inset.xml', x)
           p = 'res/layout/mobile_up_next_chapters.xml'
           wr(p, terang(rd(p)))
           p = 'res/layout/mobile_up_next_chapter_card.xml'
