@@ -74,7 +74,7 @@ jobs:
                   android:ellipsize="end" />
           </LinearLayout>
           EOF
-      - name: Satu jendela dan pemutar terang
+      - name: Pemutar terang
         run: |
           python3 - <<'EOF'
           import re
@@ -84,16 +84,6 @@ jobs:
           def ganti(s, lama, baru):
               assert lama in s, 'tidak ketemu: ' + lama
               return s.replace(lama, baru)
-
-          # 1. Satu jendela: pemutar ikut jendela Beranda, mini player dimatikan
-          p = 'AndroidManifest.xml'
-          s = rd(p)
-          s, n = re.subn(r'\n[ \t]*android:taskAffinity="\$\{applicationId\}\.player"', '', s)
-          assert n == 1
-          wr(p, s)
-          p = 'java/com/liskovsoft/smartyoutubetv2/mobile/ui/playback/MobilePlaybackActivity.java'
-          wr(p, ganti(rd(p), 'boolean enabled = MobilePlayerStylePrefs.isMiniPlayerEnabled(this);',
-                      'boolean enabled = false;'))
 
           # 2. Pemutar terang
           def terang(s):
@@ -109,7 +99,15 @@ jobs:
           b = s.index('android:id="@+id/mobile_live_chat_landscape"')
           panel = ganti(s[a:b], 'android:id="@+id/mobile_below_video_panel"',
                         'android:id="@+id/mobile_below_video_panel"\n        android:background="#FFFFFFFF"')
-          wr(p, s[:a] + terang(panel) + s[b:])
+          def merah(m):
+              t = re.sub(r'android:background="[^"]*"', 'android:background="@drawable/pil_merah"', m[0])
+              return re.sub(r'android:textColor="[^"]*"', 'android:textColor="#FFFFFFFF"', t)
+          panel, n = re.subn(r'<[A-Za-z.]+[^<>]*mobile_video_subscribe_btn[^<>]*>', merah, terang(panel))
+          assert n == 1
+          wr(p, s[:a] + panel + s[b:])
+          wr('res/drawable/pil_merah.xml',
+             '<shape xmlns:android="http://schemas.android.com/apk/res/android">'
+             '<solid android:color="#FFCC0000"/><corners android:radius="18dp"/></shape>')
           wr('res/drawable/pil_terang.xml',
              '<shape xmlns:android="http://schemas.android.com/apk/res/android">'
              '<solid android:color="#FFEEEEEE"/><corners android:radius="18dp"/></shape>')
@@ -117,6 +115,72 @@ jobs:
           wr(p, terang(rd(p)))
           p = 'res/layout/mobile_up_next_chapter_card.xml'
           wr(p, re.sub(r'<TextView[^>]*chapter_title[^>]*>', lambda m: terang(m[0]), rd(p)))
+          EOF
+      - name: Menu bawah seperti YouTube
+        run: |
+          python3 - <<'EOF'
+          base = 'src/smarttubetv/src/stmobile/'
+          def ganti(p, lama, baru):
+              s = open(base + p, encoding='utf-8').read()
+              assert s.count(lama) == 1, 'tidak ketemu: ' + lama
+              open(base + p, 'w', encoding='utf-8').write(s.replace(lama, baru))
+
+          x = 'res/layout/mobile_browse_fragment.xml'
+          tombol = ''
+          for nama, ikon, teks in [('home', 'home', '@string/header_home'), ('shorts', 'shorts', '@string/header_shorts'),
+                                   ('subs', 'subs', '@string/header_subscriptions'), ('unduh', 'unduh', 'Unduhan'), ('you', 'you', 'Anda')]:
+              tombol += f'''
+                      <LinearLayout android:id="@+id/bawah_{nama}" android:layout_width="0dp"
+                          android:layout_height="match_parent" android:layout_weight="1" android:gravity="center"
+                          android:orientation="vertical" android:background="?android:attr/selectableItemBackground">
+                          <ImageView android:layout_width="24dp" android:layout_height="24dp"
+                              android:src="@drawable/{"ic_drawer_saved" if ikon == "unduh" else "ic_shorts_nav_" + ikon}" android:tint="@color/mobile_text_primary" />
+                          <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                              android:singleLine="true" android:text="{teks}" android:textSize="12sp"
+                              android:textColor="@color/mobile_text_primary" />
+                      </LinearLayout>'''
+          ganti(x, '    <!-- Drawer menu:', '    <!-- Drawer menu:')
+          s = open(base + x, encoding='utf-8').read()
+          i = s.rindex('</LinearLayout>', 0, s.index('<!-- Drawer menu:'))
+          s = s[:i] + f'''    <LinearLayout android:layout_width="match_parent" android:layout_height="56dp"
+                      android:orientation="horizontal" android:background="@color/mobile_primary">{tombol}
+                  </LinearLayout>
+              ''' + s[i:]
+          open(base + x, 'w', encoding='utf-8').write(s)
+
+          # tombol menu disembunyikan, diganti ikon pengaturan di kanan
+          ganti(x, 'android:id="@+id/btn_menu"', 'android:id="@+id/btn_menu"\n                android:visibility="gone"')
+          ganti(x, 'android:layout_marginStart="4dp"', 'android:layout_marginStart="16dp"')
+          ganti(x, '            <!--\n                Account switcher.', '''            <ImageView android:id="@+id/btn_setelan" android:layout_width="56dp"
+                          android:layout_height="56dp" android:scaleType="center"
+                          android:src="@drawable/ic_modern_settings" android:tint="@color/mobile_text_primary"
+                          android:background="?android:attr/selectableItemBackground" />
+
+                      <!--
+                          Account switcher.''')
+
+          j = 'java/com/liskovsoft/smartyoutubetv2/mobile/ui/browse/MobileBrowseFragment.java'
+          ganti(j, 'mToolbarTitle = view.findViewById(R.id.toolbar_title);', '''mToolbarTitle = view.findViewById(R.id.toolbar_title);
+                  view.findViewById(R.id.btn_setelan).setOnClickListener(v ->
+                          MobileSettingsActivity.start(v.getContext(), false));
+                  view.findViewById(R.id.bawah_home).setOnClickListener(v -> bukaBagian(MediaGroup.TYPE_HOME));
+                  view.findViewById(R.id.bawah_shorts).setOnClickListener(v -> bukaBagian(MediaGroup.TYPE_SHORTS));
+                  view.findViewById(R.id.bawah_subs).setOnClickListener(v -> bukaBagian(MediaGroup.TYPE_SUBSCRIPTIONS));
+                  view.findViewById(R.id.bawah_unduh).setOnClickListener(v ->
+                          startActivity(new Intent(getContext(), MobileOfflineActivity.class)));
+                  if (!OfflineSupport.isSupported()) view.findViewById(R.id.bawah_unduh).setVisibility(View.GONE);
+                  view.findViewById(R.id.bawah_you).setOnClickListener(v -> mDrawer.openDrawer(GravityCompat.START));''')
+          ganti(j, 'mContentList.addOnItemTouchListener(mSwipeToOpenMenu);', '')
+          ganti(j, '    private void onSectionPicked(BrowseSection section) {', '''    private void bukaBagian(int id) {
+                  for (int i = 0; mSectionAdapter != null && i < mSectionAdapter.getItemCount(); i++) {
+                      if (mSectionAdapter.getItem(i).getId() == id) {
+                          selectSection(i, true);
+                          return;
+                      }
+                  }
+              }
+
+              private void onSectionPicked(BrowseSection section) {''')
           EOF
       - name: Bisa dipasang berdampingan
         run: |
