@@ -156,6 +156,61 @@ jobs:
 
           open(p, 'w', encoding='utf-8').write(s[:a] + panel + s[b:])
           EOF
+      - name: Panel gaya YouTube
+        run: |
+          python3 - <<'EOF'
+          import re
+          p = 'src/smarttubetv/src/stmobile/res/layout/fragment_playback.xml'
+          s = open(p, encoding='utf-8').read()
+
+          def cari(nama):
+              m = re.search(r'<(?:TextView|ImageView)\b[^<>]*android:id="@\+id/' + nama + r'"[^<>]*/>', s)
+              assert m, 'tidak ketemu: ' + nama
+              return m[0]
+
+          def atur(el, **isi):
+              for k, v in isi.items():
+                  k = 'android:' + k
+                  if re.search(r'\b' + k + '=', el):
+                      el = re.sub(r'\b' + k + r'="[^"]*"', k + '="' + v + '"', el)
+                  else:
+                      el = el[:-2].rstrip() + ' ' + k + '="' + v + '" />'
+              return el
+
+          # Bagikan, Simpan, Antrean dihilangkan
+          for n in ['share', 'save', 'queue']:
+              el = cari('mobile_video_' + n + '_btn')
+              s = s.replace(el, atur(el, layout_width='0dp', layout_marginEnd='0dp',
+                                     paddingStart='0dp', paddingEnd='0dp', visibility='gone'))
+
+          sub, bel = cari('mobile_video_subscribe_btn'), cari('mobile_video_bell_btn')
+          suka, tidak = cari('mobile_video_like_btn'), cari('mobile_video_dislike_btn')
+          lihat = cari('mobile_video_views')
+
+          # kolom kanan di baris channel (penonton + like) diganti tombol Subscribe
+          awal = s.rindex('<LinearLayout', 0, s.index(lihat))
+          dalam = 0
+          for m in re.finditer(r'<LinearLayout\b[^<>]*?(/?)>|</LinearLayout>', s[awal:]):
+              if m[0].startswith('</'): dalam -= 1
+              elif not m[1]: dalam += 1
+              if dalam == 0:
+                  akhir = awal + m.end()
+                  break
+
+          s = s.replace(sub, '@@PIL@@').replace(bel, '')
+          awal = s.rindex('<LinearLayout', 0, s.index(lihat))
+          akhir = s.index('</LinearLayout>', s.index('</LinearLayout>', s.index(tidak)) + 1) + len('</LinearLayout>')
+          kanan = ('\n'.join([atur(sub, layout_marginStart='8dp', layout_marginEnd='0dp'),
+                              atur(bel, layout_marginStart='6dp', layout_marginEnd='0dp'),
+                              atur(lihat, layout_width='0dp', visibility='gone')]))
+          s = s[:awal] + kanan + s[akhir:]
+
+          # like dan dislike pindah ke baris bawah, berbentuk pil
+          pil = dict(layout_height='32dp', background='@drawable/pil_terang', gravity='center',
+                     paddingStart='14dp', paddingEnd='14dp', layout_marginEnd='8dp', textSize='14sp')
+          s = s.replace('@@PIL@@', atur(suka, **pil) + '\n' + atur(tidak, **pil))
+          open(p, 'w', encoding='utf-8').write(s)
+          EOF
       - name: Menu bawah seperti YouTube
         run: |
           python3 - <<'EOF'
