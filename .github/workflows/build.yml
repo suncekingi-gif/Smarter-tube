@@ -222,13 +222,13 @@ jobs:
                       el = el.replace('android:id=', 'android:' + k + '="' + v + '" android:id=', 1)
               s = s.replace(m[0], el)
 
-          ukur('mobile_video_title_row', paddingTop='4dp')
-          ukur('mobile_video_title', textSize='16sp')
+          ukur('mobile_video_title_row', paddingTop='6dp')
+          ukur('mobile_video_title', textSize='18sp')
           ukur('mobile_video_expand', textSize='16sp')
-          ukur('mobile_video_info', paddingTop='0dp', textSize='12sp')
-          ukur('mobile_video_channel_avatar', layout_width='32dp', layout_height='32dp', layout_marginEnd='8dp')
-          ukur('mobile_video_channel', layout_height='18dp', textSize='14sp')
-          ukur('mobile_video_subs', layout_height='16dp', textSize='12sp')
+          ukur('mobile_video_info', paddingTop='2dp', textSize='13sp')
+          ukur('mobile_video_channel_avatar', layout_width='36dp', layout_height='36dp', layout_marginEnd='8dp')
+          ukur('mobile_video_channel', layout_height='22dp', textSize='16sp')
+          ukur('mobile_video_subs', layout_height='18dp', textSize='13sp')
           ukur('mobile_video_subscribe_btn', layout_height='30dp', textSize='13sp')
           ukur('mobile_video_bell_btn', layout_width='30dp', layout_height='30dp', padding='6dp')
           ukur('mobile_video_comments_card', layout_height='30dp', layout_marginBottom='4dp')
@@ -240,10 +240,12 @@ jobs:
           a = s.rindex('<LinearLayout', 0, a)
           b = s.index('>', a)
           baris = re.sub(r'(android:padding(?:Top|Bottom))="[^"]*"', r'\1="4dp"', s[a:b])
+          if 'android:baselineAligned' not in baris:
+              baris += ' android:baselineAligned="false"'
           s = s[:a] + baris + s[b:]
           a = s.index('<HorizontalScrollView')
           b = s.index('</HorizontalScrollView>')
-          s = s[:a] + re.sub(r'(android:paddingBottom)="[^"]*"', r'\1="0dp"', s[a:b]) + s[b:]
+          s = s[:a] + s[a:b].replace('<HorizontalScrollView', '<HorizontalScrollView android:visibility="gone"', 1) + s[b:]
           open(p, 'w', encoding='utf-8').write(s)
           EOF
       - name: Menu bawah seperti YouTube
