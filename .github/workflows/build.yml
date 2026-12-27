@@ -205,10 +205,45 @@ jobs:
                               atur(lihat, layout_width='0dp', visibility='gone')]))
           s = s[:awal] + kanan + s[akhir:]
 
-          # like dan dislike pindah ke baris bawah, berbentuk pil
-          pil = dict(layout_height='32dp', background='@drawable/pil_terang', gravity='center',
-                     paddingStart='14dp', paddingEnd='14dp', layout_marginEnd='8dp', textSize='14sp')
-          s = s.replace('@@PIL@@', atur(suka, **pil) + '\n' + atur(tidak, **pil))
+          # like dan dislike dibuang
+          nol = dict(layout_width='0dp', minWidth='0dp', layout_marginEnd='0dp',
+                     paddingStart='0dp', paddingEnd='0dp', visibility='gone')
+          s = s.replace('@@PIL@@', atur(suka, **nol) + '\n' + atur(tidak, **nol))
+
+          # panel dipadatkan
+          def ukur(nama, **isi):
+              global s
+              m = re.search(r'<[A-Za-z]+\b[^<>]*android:id="@\+id/' + nama + r'"[^<>]*>', s)
+              assert m, 'tidak ketemu: ' + nama
+              el = m[0]
+              for k, v in isi.items():
+                  el, n = re.subn(r'\bandroid:' + k + r'="[^"]*"', 'android:' + k + '="' + v + '"', el)
+                  if not n:
+                      el = el.replace('android:id=', 'android:' + k + '="' + v + '" android:id=', 1)
+              s = s.replace(m[0], el)
+
+          ukur('mobile_video_title_row', paddingTop='4dp')
+          ukur('mobile_video_title', textSize='16sp')
+          ukur('mobile_video_expand', textSize='16sp')
+          ukur('mobile_video_info', paddingTop='0dp', textSize='12sp')
+          ukur('mobile_video_channel_avatar', layout_width='32dp', layout_height='32dp', layout_marginEnd='8dp')
+          ukur('mobile_video_channel', layout_height='18dp', textSize='14sp')
+          ukur('mobile_video_subs', layout_height='16dp', textSize='12sp')
+          ukur('mobile_video_subscribe_btn', layout_height='30dp', textSize='13sp')
+          ukur('mobile_video_bell_btn', layout_width='30dp', layout_height='30dp', padding='6dp')
+          ukur('mobile_video_comments_card', layout_height='30dp', layout_marginBottom='4dp')
+          ukur('mobile_video_comments_title', textSize='13sp')
+          ukur('mobile_video_comments_arrow', textSize='16sp')
+
+          # jarak baris channel, dan baris tombol yang sekarang kosong
+          a = s.rindex('<LinearLayout', 0, s.index('android:id="@+id/mobile_video_channel_row"'))
+          a = s.rindex('<LinearLayout', 0, a)
+          b = s.index('>', a)
+          baris = re.sub(r'(android:padding(?:Top|Bottom))="[^"]*"', r'\1="4dp"', s[a:b])
+          s = s[:a] + baris + s[b:]
+          a = s.index('<HorizontalScrollView')
+          b = s.index('</HorizontalScrollView>')
+          s = s[:a] + re.sub(r'(android:paddingBottom)="[^"]*"', r'\1="0dp"', s[a:b]) + s[b:]
           open(p, 'w', encoding='utf-8').write(s)
           EOF
       - name: Menu bawah seperti YouTube
